@@ -1,0 +1,23 @@
+# Service (NodePort): stable network endpoint that exposes Pods to outside the cluster
+# Traffic flow: Browser → <NodeIP>:<NodePort> → Service → Pod:targetPort
+# Note: on Windows/Docker driver, use the minikube tunnel URL (127.0.0.1) instead of NodeIP
+apiVersion: v1  # core API group (Services, Pods, ConfigMaps, etc.)
+kind: Service
+
+metadata:
+  name: platformnpservice-srv  # DNS name other resources use to reach this Service inside the cluster
+
+spec:
+  # NodePort: exposes Service on a static port on every Node (range 30000–32767)
+  # Use LoadBalancer or Ingress in production instead
+  type: NodePort
+
+  # selector: routes traffic to all Pods with this label (must match Deployment pod labels)
+  selector:
+    app: platformservice
+
+  ports:
+    - name: platformservice
+      protocol: TCP
+      port: 80        # port exposed by the Service inside the cluster
+      targetPort: 8080  # port the container is actually listening on inside the Pod

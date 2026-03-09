@@ -1,0 +1,93 @@
+# ==============================================================================
+# DEPLOYMENT: RabbitMQ Message Broker
+# ==============================================================================
+# Deployment: manages a set of identical pods (RabbitMQ containers)
+# Purpose: runs RabbitMQ message broker for asynchronous communication between services
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: rabbitmq-depl # name of this deployment
+
+spec:
+  replicas: 1 # run 1 instance of RabbitMQ (single instance for development)
+
+  # selector: identifies which pods this deployment manages
+  selector:
+    matchLabels:
+      app: rabbitmq # manages pods with label "app: rabbitmq"
+
+  # template: blueprint for creating pods
+  template:
+    metadata:
+      labels:
+        app: rabbitmq # label applied to pods (matches selector above)
+
+    spec:
+      containers:
+        - name: rabbitmq # container name within the pod
+          image: rabbitmq:3-management # RabbitMQ with management UI plugin
+
+          ports:
+            - containerPort: 15672 # RabbitMQ Management UI port (web interface)
+              name: rbmq-mgmt-port
+            - containerPort: 5672 # RabbitMQ messaging port (AMQP protocol)
+              name: rbmq-msg-port
+
+---
+# ==============================================================================
+# SERVICE 1: ClusterIP (Internal Access)
+# ==============================================================================
+# ClusterIP Service: provides stable internal IP for accessing RabbitMQ within the cluster
+# Use case: PlatformService and CommandsService use this to send/receive messages
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: rabbitmq-clusterip-srv # DNS name: other pods use this to connect
+
+spec:
+  type: ClusterIP # internal only, no external access
+
+  selector:
+    app: rabbitmq # routes traffic to pods with label "app: rabbitmq"
+
+  ports:
+    - name: rbmq-mgmt-port
+      protocol: TCP
+      port: 15672 # port exposed by this Service (management UI)
+      targetPort: 15672 # port on the pod/container
+    - name: rbmq-msg-port
+      protocol: TCP
+      port: 5672 # port exposed by this Service (messaging)
+      targetPort: 5672 # port on the pod/container
+
+---
+# ==============================================================================
+# SERVICE 2: LoadBalancer (External Access)
+# ==============================================================================
+# LoadBalancer Service: exposes RabbitMQ externally for development/management
+# Use case: access RabbitMQ Management UI from your browser (http://localhost:15672)
+# Default credentials: guest/guest
+# Note: in production, typically only use ClusterIP (internal access only)
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: rabbitmq-loadbalancer # name of this service
+
+spec:
+  type: LoadBalancer # creates external IP (works on cloud providers, Docker Desktop, Minikube)
+
+  selector:
+    app: rabbitmq # routes traffic to pods with label "app: rabbitmq"
+
+  ports:
+    - name: rbmq-mgmt-port
+      protocol: TCP
+      port: 15672 # external port for management UI
+      targetPort: 15672 # container port
+    - name: rbmq-msg-port
+      protocol: TCP
+      port: 5672 # external port for messaging
+      targetPort: 5672 # container port

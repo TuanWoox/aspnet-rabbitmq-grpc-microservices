@@ -1,0 +1,18 @@
+# PersistentVolumeClaim (PVC): requests storage resources from the cluster
+# Purpose: Provides persistent storage for SQL Server data (survives pod restarts/deletions)
+# Flow: Pod → PVC → PersistentVolume (PV) → Physical Storage
+apiVersion: v1
+kind: PersistentVolumeClaim
+
+metadata:
+  name: mysql-claim # name used by pods to reference this storage claim
+
+spec:
+  accessModes:
+    # ReadWriteMany: volume can be mounted read-write by multiple nodes simultaneously
+    # Other options: ReadWriteOnce (single node), ReadOnlyMany (multiple nodes, read-only)
+    - ReadWriteMany
+
+  resources: # storage resource requirements
+    requests:
+      storage: 200Mi # requesting 200 megabytes of persistent storage

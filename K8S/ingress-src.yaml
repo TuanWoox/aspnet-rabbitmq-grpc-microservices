@@ -1,0 +1,34 @@
+# Ingress: exposes HTTP routes from outside the cluster to Services inside the cluster
+# Flow: External Client → Ingress (host/path rules) → Service (ClusterIP) → Pod(s)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+
+metadata:
+  name: ingress-srv  # name of this Ingress resource
+  annotations:
+    kubernetes.io/ingress.class: nginx              # use the NGINX Ingress Controller
+    nginx.ingress.kubenetes.io/use-regresx: 'true'  # enable regex-based path matching
+
+spec:
+  rules:
+    # host: all requests to acme.com will be handled by the rules below
+    - host: tuanvuk8s.com  # <-- must match the entry in your hosts file (C:\Windows\System32\drivers\etc\hosts)
+      http:
+        paths:
+          # route /api/platforms → PlatformService
+          - path: /api/platforms
+            pathType: Prefix
+            backend:
+              service:
+                name: platforms-clusterip-srv  # Service name (DNS inside cluster)
+                port:
+                  number: 80                  # port the Service listens on
+
+          # route /api/c/platforms → CommandsService
+          - path: /api/c/platforms
+            pathType: Prefix
+            backend:
+              service:
+                name: commands-clusterip-srv   # Service name (DNS inside cluster)
+                port:
+                  number: 80                  # port the Service listens on

@@ -1,0 +1,42 @@
+// Specifies Protocol Buffers version 3 (latest version)
+// Proto3 is the current version with simpler syntax than proto2
+syntax = "proto3";
+
+// Sets the namespace for generated C# classes
+// When this .proto file is compiled, all generated C# code will be in the PlatformService namespace
+option csharp_namespace = "PlatformService";
+
+// SERVICE DEFINITION: Defines the gRPC service contract (like an interface in C#)
+// This is what clients can call remotely
+service GrpcPlatform {
+    // RPC METHOD: Remote Procedure Call definition
+    // GetAllPlatforms is the method name that will be generated
+    // (GetAllRequest) - the input parameter type
+    // returns (PlatformResponse) - the return type
+    // This generates both server-side code (to implement) and client-side code (to call)
+    rpc GetAllPlatforms (GetAllRequest) returns (PlatformResponse);
+}
+
+// MESSAGE DEFINITIONS: These are like data transfer objects (DTOs) or classes
+
+// Empty request message - used when no parameters are needed for the RPC call
+// Even though it's empty, we still need to define it for the service contract
+message GetAllRequest {}
+
+// Represents a single platform entity (like a model/entity class)
+message GrpcPlatformModel{
+    // FIELD TAGS: The numbers (1, 2, 3) are field identifiers used for serialization
+    // They are NOT default values - they identify fields in the binary format
+    // Once assigned, NEVER change these numbers (or you'll break compatibility)
+    // Data types: int32, string, bool, double, etc.
+    int32 platformId = 1;    // Field tag 1: unique identifier
+    string name = 2;         // Field tag 2: platform name
+    string publisher = 3;    // Field tag 3: publisher name
+}
+
+// Response message containing a collection of platforms
+message PlatformResponse {
+    // REPEATED: The 'repeated' keyword means this field is a list/array/collection
+    // In C#, this becomes IEnumerable<GrpcPlatformModel> or similar
+    repeated GrpcPlatformModel platform = 1;
+}

@@ -1,0 +1,52 @@
+# Deployment: manages a ReplicaSet → which manages Pods → scheduled onto Nodes
+# Flow: Deployment → ReplicaSet → Pod(s) → Container(s)
+apiVersion: apps/v1 # stable API version for Deployment
+kind: Deployment
+
+metadata:
+  name: platforms-depl # name of this Deployment
+
+spec:
+  replicas: 1 # number of Pod copies to keep running at all times
+
+  # selector: how the ReplicaSet finds the Pods it owns (must match template labels below)
+  selector:
+    matchLabels:
+      app: platformservice
+
+  # template: the Pod blueprint — every Pod is created from this
+  template:
+    metadata:
+      labels:
+        app: platformservice # must match selector.matchLabels above
+
+    # pod spec: what runs inside each Pod (K8s Scheduler picks which Node to place it on)
+    spec:
+      containers:
+        - name: platformservice
+          image: tuanwoox/platformservice:latest # Docker image from registry ("latest" = newest build)
+
+---
+# Service: provides a stable network endpoint to reach Pod(s)
+# Flow: Client → Service (stable IP/DNS) → Pod(s) (dynamic IPs)
+apiVersion: v1
+kind: Service
+metadata:
+  name: platforms-clusterip-srv # name used by other services to reach this one (DNS: platforms-clusterip-srv)
+
+spec:
+  type: ClusterIP # only reachable inside the cluster (not exposed externally)
+
+  # selector: which Pods this Service forwards traffic to (must match Pod labels)
+  selector:
+    app: platformservice
+
+  ports:
+    - name: platformservice
+      protocol: TCP
+      port: 80 # port the Service listens on (inside the cluster)
+      targetPort: 80 # port the container actually listens on
+    - name: platformgrpc
+      protocol: TCP
+      port: 666
+      targetPort: 666

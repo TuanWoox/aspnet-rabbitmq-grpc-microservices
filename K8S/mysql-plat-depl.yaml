@@ -1,0 +1,100 @@
+# ==============================================================================
+# DEPLOYMENT: MySQL Database
+# ==============================================================================
+# Deployment: manages a set of identical pods (MySQL containers)
+# Purpose: runs MySQL 8.0 with persistent storage
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: mysql-depl # name of this deployment
+
+spec:
+  replicas: 1 # run 1 instance of MySQL (databases typically run as single instance)
+
+  # selector: identifies which pods this deployment manages
+  selector:
+    matchLabels:
+      app: mysql # manages pods with label "app: mysql"
+
+  # template: blueprint for creating pods
+  template:
+    metadata:
+      labels:
+        app: mysql # label applied to pods (matches selector above)
+
+    spec:
+      containers:
+        - name: mysql # container name within the pod
+          image: mysql:8.0 # official MySQL image
+
+          ports:
+            - containerPort: 3306 # MySQL default port
+
+          # Environment variables: configure MySQL
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              # Root password loaded from Kubernetes Secret (secure, not hardcoded)
+              valueFrom:
+                secretKeyRef:
+                  name: mysql # Secret name
+                  key: MYSQL_ROOT_PASSWORD # key within the Secret
+
+          # volumeMounts: mount persistent storage into the container
+          volumeMounts:
+            - mountPath: /var/lib/mysql # where MySQL stores database files
+              name: mysqldb # references volume defined below
+
+      # volumes: define storage volumes available to containers
+      volumes:
+        - name: mysqldb # volume name (referenced by volumeMounts above)
+          persistentVolumeClaim:
+            claimName: mysql-claim # uses PVC created in local-pvc.yaml
+
+---
+# ==============================================================================
+# SERVICE 1: ClusterIP (Internal Access)
+# ==============================================================================
+# ClusterIP Service: provides stable internal IP for accessing MySQL within the cluster
+# Use case: other services in the cluster (PlatformService, CommandsService) connect to this
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: mysql-clusterip-srv # DNS name: other pods use this to connect
+
+spec:
+  type: ClusterIP # internal only, no external access
+
+  selector:
+    app: mysql # routes traffic to pods with label "app: mysql"
+
+  ports:
+    - name: mysql
+      protocol: TCP
+      port: 3306 # port exposed by this Service (inside cluster)
+      targetPort: 3306 # port on the pod/container to forward traffic to
+
+---
+# ==============================================================================
+# SERVICE 2: LoadBalancer (External Access)
+# ==============================================================================
+# LoadBalancer Service: exposes MySQL externally for development/management
+# Use case: connect MySQL Workbench or other MySQL clients from your local machine
+# Note: in production, typically only use ClusterIP (internal access only)
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: mysql-loadbalancer # name of this service
+
+spec:
+  type: LoadBalancer # creates external IP (works on cloud providers, Docker Desktop, Minikube)
+
+  selector:
+    app: mysql # routes traffic to pods with label "app: mysql"
+
+  ports:
+    - protocol: TCP
+      port: 3306 # external port
+      targetPort: 3306 # container port (MySQL's internal port)
